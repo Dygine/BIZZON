@@ -7,8 +7,7 @@
   var tall = matchMedia("(max-width:820px),(max-aspect-ratio:1/1)");
   var held = calm, frames = [], vw = innerWidth, vh = innerHeight;
   addEventListener("resize", function () { vw = innerWidth; vh = innerHeight; });   // must stay first: the parts below measure with it
-  function quick(ms) { return tall.matches ? Math.round(ms * .4) : ms; }   // phones: every slide is 2.5 times faster
-  function warm(sec) {   // photos at the side are loaded early, so a fast swipe never shows an empty card
+  function warm(sec) {   // photos at the side are loaded early, so a swipe never shows an empty card
     var o = new IntersectionObserver(function (e) { if (!e[0].isIntersecting) return; o.disconnect(); $$("img", sec).forEach(function (i) { i.loading = "eager"; }); }, { rootMargin: "150% 0px" });
     o.observe(sec);
   }
@@ -44,7 +43,7 @@
     function label() {
       var s = S[i];
       now.innerHTML = "<b class='big'>" + s.name + "</b>" + (s.price ? "<span>" + s.price + "</span>" : "");
-      if (!calm) now.firstChild.animate([{ transform: "translateX(40%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: quick(900), delay: quick(420), easing: LAND, fill: "backwards" });
+      if (!calm) now.firstChild.animate([{ transform: "translateX(40%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 900, delay: 420, easing: LAND, fill: "backwards" });
       slides.forEach(function (o, n) { if (n === i) o.knob.setAttribute("aria-current", "true"); else o.knob.removeAttribute("aria-current"); });
       heroNow = i;
     }
@@ -61,19 +60,19 @@
           a.el.hidden = true; hero.style.background = s.bg;
           $$("*", stage).concat(bars).forEach(function (e) { e.getAnimations().forEach(function (q) { q.cancel(); }); });
           a.word.style.transform = a.fig.style.transform = "";
-          busy = false; load(n + 1); load(n - 1); if (tall.matches) load(n + 2); wait();
+          busy = false; load(n + 1); load(n - 1); wait();
           if (next) { var q = next; next = null; go(q[0], q[1]); }
         };
         if (calm) { done(); return; }
         var C = "translateX(-50%) ";
         bars.forEach(function (e, k) {
           e.style.background = s.bg;
-          e.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], { duration: quick(620), delay: quick((dir > 0 ? 7 - k : k) * 42), easing: SWIFT, fill: "both" });
+          e.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], { duration: 620, delay: (dir > 0 ? 7 - k : k) * 42, easing: SWIFT, fill: "both" });
         });
-        a.word.animate([{ transform: "translateX(" + dx * .6 + "px)" }, { transform: "translateX(" + -dir * 108 + "vw)" }], { duration: quick(780), easing: SWIFT, fill: "both" });
-        a.fig.animate([{ transform: C + "translateX(" + dx + "px)" }, { transform: C + "translateX(" + -dir * 96 + "vw) rotate(" + -dir * 7 + "deg)" }], { duration: quick(700), easing: SWIFT, fill: "both" });
-        b.word.animate([{ transform: "translateX(" + dir * 108 + "vw)" }, { transform: "none" }], { duration: quick(1050), delay: quick(210), easing: LAND, fill: "both" });
-        b.fig.animate([{ transform: C + "translateX(" + dir * 96 + "vw) rotate(" + dir * 8 + "deg)" }, { transform: C }], { duration: quick(1150), delay: quick(300), easing: LAND, fill: "both" }).onfinish = done;
+        a.word.animate([{ transform: "translateX(" + dx * .6 + "px)" }, { transform: "translateX(" + -dir * 108 + "vw)" }], { duration: 780, easing: SWIFT, fill: "both" });
+        a.fig.animate([{ transform: C + "translateX(" + dx + "px)" }, { transform: C + "translateX(" + -dir * 96 + "vw) rotate(" + -dir * 7 + "deg)" }], { duration: 700, easing: SWIFT, fill: "both" });
+        b.word.animate([{ transform: "translateX(" + dir * 108 + "vw)" }, { transform: "none" }], { duration: 1050, delay: 210, easing: LAND, fill: "both" });
+        b.fig.animate([{ transform: C + "translateX(" + dir * 96 + "vw) rotate(" + dir * 8 + "deg)" }, { transform: C }], { duration: 1150, delay: 300, easing: LAND, fill: "both" }).onfinish = done;
       };
       if (img.complete && img.naturalWidth) start();
       else (img.decode ? img.decode() : Promise.resolve()).then(start, start);
@@ -82,25 +81,23 @@
       clearTimeout(timer);
       timer = setTimeout(function () {
         if (!held && inView && !resting && !document.hidden && !busy) go(i + 1, 1); else wait();
-      }, tall.matches ? 2200 : 4600);
+      }, 4600);
     }
 
     // drag or swipe
-    var x0 = 0, dx = 0, down = false, blind = false;
-    stage.addEventListener("pointerdown", function (e) { if ((busy && !tall.matches) || e.button) return; down = true; blind = busy; x0 = e.clientX; dx = 0; stage.classList.add("held"); });
+    var x0 = 0, y0 = 0, dx = 0, down = false;
+    stage.addEventListener("pointerdown", function (e) { if (busy || e.button) return; down = true; x0 = e.clientX; y0 = e.clientY; dx = 0; stage.classList.add("held"); });
     addEventListener("pointermove", function (e) {
       if (!down) return;
       dx = e.clientX - x0;
-      if (blind) return;
       var o = slides[i];
       o.fig.style.transform = "translateX(-50%) translateX(" + dx + "px) rotate(" + dx * .012 + "deg)"; o.word.style.transform = "translateX(" + dx * .6 + "px)";
     });
     function drop(e) {
       if (!down) return;
       down = false; stage.classList.remove("held");
-      var o = slides[i], far = Math.abs(dx) > (tall.matches ? 28 : 60) && e.type !== "pointercancel";
-      if (blind) { if (far) go(i + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); return; }
-      if (far) { go(i + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1, dx); return; }
+      var o = slides[i];
+      if (Math.abs(dx) > 60 && e.type !== "pointercancel") { go(i + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1, dx); return; }
       if (Math.abs(dx) > 1 && !calm) {
         o.fig.animate([{ transform: o.fig.style.transform }, { transform: "translateX(-50%)" }], { duration: 500, easing: LAND });
         o.word.animate([{ transform: o.word.style.transform }, { transform: "none" }], { duration: 500, easing: LAND });
@@ -127,7 +124,7 @@
 
     paint(hero, S[0]); load(0); label(); showHold();
     var first = slides[0];
-    function ready() { load(1); load(-1); if (tall.matches) load(2); wait(); }
+    function ready() { load(1); load(-1); wait(); }
     if (!calm) {
       var late = 80;
       first.word.animate([{ transform: "translateX(108vw)" }, { transform: "none" }], { duration: 1300, delay: late, easing: LAND, fill: "backwards" });
@@ -153,14 +150,14 @@
       run.appendChild(el);
     });
     function size() { if (tall.matches) { wall.style.height = ""; far = 0; return; } far = run.scrollWidth - vw; wall.style.height = far + vh + "px"; }
-    size(); addEventListener("resize", function () { size(); run.style.removeProperty("--lag"); }); warm(wall);
+    size(); addEventListener("resize", size); warm(wall);
     frames.push(function (y) {
       var x;
       if (tall.matches) x = run.scrollLeft;
       else { x = clamp(y - wall.offsetTop, 0, far); run.style.transform = "translate3d(" + -x + "px,0,0)"; }
       var v = clamp((x - last) * 1.1, -46, 46); last = x;
       lag += (v - lag) * .14;
-      if (!calm && !tall.matches) run.style.setProperty("--lag", (Math.abs(lag) < .05 ? 0 : lag).toFixed(2) + "px");
+      if (!calm) run.style.setProperty("--lag", (Math.abs(lag) < .05 ? 0 : lag).toFixed(2) + "px");
     });
   })();
 
@@ -215,16 +212,16 @@
   /* ---------- two sliding rows of photos ---------- */
   if ($(".crew")) warm($(".crew"));
   $$(".belt").forEach(function (belt, r) {
-    var way = +belt.dataset.way, t = 0, ly = scrollY, on = false, far = 0, at = 0;
+    var way = +belt.dataset.way, t = 0, ly = scrollY, on = false, far = 0;
     B.rows[r].forEach(function (n) { belt.appendChild(make('<div class="shot"><img src="images/looks/' + n + '.webp" width="1200" height="1800" loading="lazy" decoding="async" alt="Young man in a BIZZON shirt"></div>')); });
     function size() { far = Math.max(0, belt.offsetWidth - vw); }
     size(); addEventListener("resize", size);
     new IntersectionObserver(function (e) { on = e[0].isIntersecting; }).observe(belt);
     // slides to the end and gently back, so nobody is shown twice
     frames.push(function (y) {
-      var v = y - ly, now = performance.now(), beat = Math.min(now - at, 50) / 16.7; ly = y; at = now;
+      var v = y - ly; ly = y;
       if (!on || !far) return;
-      t += (held ? 0 : tall.matches ? 2.2 : .6) * beat + (calm ? 0 : Math.abs(v) * .3);
+      t += (held ? 0 : .6) + (calm ? 0 : Math.abs(v) * .3);
       var p = (1 - Math.cos(Math.PI * t / far)) / 2;
       belt.style.transform = "translate3d(" + -far * (way < 0 ? p : 1 - p) + "px,0,0)";
     });

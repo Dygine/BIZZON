@@ -186,7 +186,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
   .slide .word{top:70px;height:calc(100% - 70px - 214px);flex-direction:column;font-size:min(77vw,44vh);gap:.05em;align-items:center}
   .slide .word span{display:block;line-height:.72}
   .slide .fig{bottom:206px;height:min(calc(100% - 306px),128vw)}
-  .say{left:0;right:0;bottom:0;width:auto;height:208px;background:var(--bg);padding:20px 18px 0;transition:background-color .25s .08s}
+  .say{left:0;right:0;bottom:0;width:auto;height:208px;background:var(--bg);padding:20px 18px 0;transition:background-color .5s .25s}
   .say::before{content:"";position:absolute;left:0;right:0;top:6px;border-top:2px dashed currentColor;opacity:.6}
   .say h1{font-size:3.5rem;margin-bottom:46px}
   .now{left:18px;right:auto;bottom:104px;width:auto;text-align:left;display:flex;gap:12px;align-items:baseline}
