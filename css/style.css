@@ -242,7 +242,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
   .step.last .copy{left:0;right:0;bottom:0;background:var(--bg);padding:22px 18px 34px}
 }
 /* short laptop screens: the whole order form fits without scrolling */
-@media (min-width:821px) and (min-aspect-ratio:1/1) and (max-height:800px){
+@media (min-width:821px) and (min-aspect-ratio:1/1) and (max-height:920px){
   .form{padding-top:36px;padding-bottom:18px;gap:14px}
   .form h2{font-size:clamp(2.6rem,10vh,4.6rem);white-space:nowrap}
   .form legend,.form .lab{margin-bottom:8px}
