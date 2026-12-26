@@ -7,6 +7,11 @@
   var tall = matchMedia("(max-width:820px),(max-aspect-ratio:1/1)");
   var held = calm, frames = [], vw = innerWidth, vh = innerHeight;
   addEventListener("resize", function () { vw = innerWidth; vh = innerHeight; });   // must stay first: the parts below measure with it
+  function quick(ms) { return tall.matches ? Math.round(ms * .4) : ms; }   // phones: every slide is 2.5 times faster
+  function warm(sec) {   // photos at the side are loaded early, so a fast swipe never shows an empty card
+    var o = new IntersectionObserver(function (e) { if (!e[0].isIntersecting) return; o.disconnect(); $$("img", sec).forEach(function (i) { i.loading = "eager"; }); }, { rootMargin: "150% 0px" });
+    o.observe(sec);
+  }
   var SWIFT = "cubic-bezier(.77,0,.18,1)", LAND = "cubic-bezier(.16,1,.3,1)";
 
   function make(html) { var t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstChild; }
@@ -14,50 +19,12 @@
   function paint(el, s) { el.style.setProperty("--bg", s.bg); el.style.setProperty("--ink", s.ink); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
-  /* ---------- phones: scrolling up moves the photos from right to left ----------
-     A section stays on the screen while the page scrolls. Each photo gets the same
-     length of scroll, rests in the middle for a moment, then the next one comes in. */
-  var rails = [], REST = .18;
-  function rail(sec, pin, n) {
-    var r = { sec: sec, n: n, step: 0,
-      size: function () { r.step = Math.round(pin.offsetHeight * .45); sec.style.height = pin.offsetHeight + (n - 1) * r.step + "px"; },
-      at: function (y) {
-        var k = clamp((y - sec.offsetTop) / r.step, 0, n - 1), b = Math.min(Math.floor(k), n - 2), f = clamp((k - b - REST) / (1 - 2 * REST), 0, 1);
-        return b + f * f * (3 - 2 * f);
-      },
-      go: function (k, jump) { scrollTo({ top: sec.offsetTop + clamp(k, 0, n - 1) * r.step, behavior: jump || calm ? "auto" : "smooth" }); }
-    };
-    rails.push(r); return r;
-  }
-  function between(list, p) { var b = Math.min(Math.floor(p), list.length - 2); return list[b] + (list[b + 1] - list[b]) * (p - b); }
-  function middle(els, far) { return els.map(function (e) { return clamp(e.offsetLeft - (vw - e.offsetWidth) / 2, 0, far); }); }
-  function warm(sec) {   // photos waiting at the side must be ready before they slide in
-    var o = new IntersectionObserver(function (e) { if (!e[0].isIntersecting) return; o.disconnect(); $$("img", sec).forEach(function (i) { i.loading = "eager"; }); }, { rootMargin: "150% 0px" });
-    o.observe(sec);
-  }
-  (function () {   // finger lifted between two photos: finish the move in the same direction
-    var timer = 0, touch = false, ly = scrollY, dir = 1;
-    function later() { clearTimeout(timer); timer = setTimeout(settle, 170); }
-    function settle() {
-      if (touch || calm || !tall.matches) return;
-      rails.forEach(function (r) {
-        var k = (scrollY - r.sec.offsetTop) / r.step, b = Math.floor(k), f = k - b;
-        if (k <= 0 || k >= r.n - 1 || f <= REST || f >= 1 - REST) return;
-        r.go(dir > 0 ? (f > .3 ? b + 1 : b) : (f < .7 ? b : b + 1));
-      });
-    }
-    addEventListener("scroll", function () { var y = scrollY; if (y !== ly) dir = y > ly ? 1 : -1; ly = y; later(); }, { passive: true });
-    addEventListener("touchstart", function () { touch = true; clearTimeout(timer); }, { passive: true });
-    ["touchend", "touchcancel"].forEach(function (t) { addEventListener(t, function (e) { touch = e.touches.length > 0; later(); }, { passive: true }); });
-  })();
-
   /* ---------- hero slider ---------- */
-  var hero = $(".hero"), reel = $(".reel"), heroNow = 0, heroInk = function () { return S[heroNow].ink; };
+  var hero = $(".hero"), heroNow = 0;
   if (hero) (function () {
     var stage = $(".stage", hero), strips = $(".strips", hero);
     var now = $(".now", hero), placket = $(".placket", hero), hold = $("[data-hold]", hero);
     var i = 0, busy = false, next = null, timer = 0, inView = true, resting = false;
-    var film = rail(reel, hero, H), filming = false, spot = 0, nth = $(".nth", hero);
 
     for (var k = 0; k < 8; k++) strips.appendChild(document.createElement("i"));
     var bars = $$("i", strips);
@@ -77,13 +44,12 @@
     function label() {
       var s = S[i];
       now.innerHTML = "<b class='big'>" + s.name + "</b>" + (s.price ? "<span>" + s.price + "</span>" : "");
-      if (!calm) now.firstChild.animate([{ transform: "translateX(40%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: filming ? 450 : 900, delay: filming ? 0 : 420, easing: LAND, fill: "backwards" });
+      if (!calm) now.firstChild.animate([{ transform: "translateX(40%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: quick(900), delay: quick(420), easing: LAND, fill: "backwards" });
       slides.forEach(function (o, n) { if (n === i) o.knob.setAttribute("aria-current", "true"); else o.knob.removeAttribute("aria-current"); });
-      heroNow = i; nth.textContent = i + 1 + "/" + H;
+      heroNow = i;
     }
     function go(n, dir, from) {
       n = (n + H) % H;
-      if (tall.matches) { film.go(n); return; }
       if (n === i) return;
       if (busy) { next = [n, dir]; return; }
       busy = true;
@@ -95,19 +61,19 @@
           a.el.hidden = true; hero.style.background = s.bg;
           $$("*", stage).concat(bars).forEach(function (e) { e.getAnimations().forEach(function (q) { q.cancel(); }); });
           a.word.style.transform = a.fig.style.transform = "";
-          busy = false; load(n + 1); load(n - 1); wait();
+          busy = false; load(n + 1); load(n - 1); if (tall.matches) load(n + 2); wait();
           if (next) { var q = next; next = null; go(q[0], q[1]); }
         };
         if (calm) { done(); return; }
         var C = "translateX(-50%) ";
         bars.forEach(function (e, k) {
           e.style.background = s.bg;
-          e.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], { duration: 620, delay: (dir > 0 ? 7 - k : k) * 42, easing: SWIFT, fill: "both" });
+          e.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], { duration: quick(620), delay: quick((dir > 0 ? 7 - k : k) * 42), easing: SWIFT, fill: "both" });
         });
-        a.word.animate([{ transform: "translateX(" + dx * .6 + "px)" }, { transform: "translateX(" + -dir * 108 + "vw)" }], { duration: 780, easing: SWIFT, fill: "both" });
-        a.fig.animate([{ transform: C + "translateX(" + dx + "px)" }, { transform: C + "translateX(" + -dir * 96 + "vw) rotate(" + -dir * 7 + "deg)" }], { duration: 700, easing: SWIFT, fill: "both" });
-        b.word.animate([{ transform: "translateX(" + dir * 108 + "vw)" }, { transform: "none" }], { duration: 1050, delay: 210, easing: LAND, fill: "both" });
-        b.fig.animate([{ transform: C + "translateX(" + dir * 96 + "vw) rotate(" + dir * 8 + "deg)" }, { transform: C }], { duration: 1150, delay: 300, easing: LAND, fill: "both" }).onfinish = done;
+        a.word.animate([{ transform: "translateX(" + dx * .6 + "px)" }, { transform: "translateX(" + -dir * 108 + "vw)" }], { duration: quick(780), easing: SWIFT, fill: "both" });
+        a.fig.animate([{ transform: C + "translateX(" + dx + "px)" }, { transform: C + "translateX(" + -dir * 96 + "vw) rotate(" + -dir * 7 + "deg)" }], { duration: quick(700), easing: SWIFT, fill: "both" });
+        b.word.animate([{ transform: "translateX(" + dir * 108 + "vw)" }, { transform: "none" }], { duration: quick(1050), delay: quick(210), easing: LAND, fill: "both" });
+        b.fig.animate([{ transform: C + "translateX(" + dir * 96 + "vw) rotate(" + dir * 8 + "deg)" }, { transform: C }], { duration: quick(1150), delay: quick(300), easing: LAND, fill: "both" }).onfinish = done;
       };
       if (img.complete && img.naturalWidth) start();
       else (img.decode ? img.decode() : Promise.resolve()).then(start, start);
@@ -115,26 +81,26 @@
     function wait() {
       clearTimeout(timer);
       timer = setTimeout(function () {
-        if (!held && !tall.matches && inView && !resting && !document.hidden && !busy) go(i + 1, 1); else wait();
-      }, 4600);
+        if (!held && inView && !resting && !document.hidden && !busy) go(i + 1, 1); else wait();
+      }, tall.matches ? 2200 : 4600);
     }
 
     // drag or swipe
-    var x0 = 0, y0 = 0, dx = 0, down = false;
-    stage.addEventListener("pointerdown", function (e) { if (busy || e.button) return; down = true; x0 = e.clientX; y0 = e.clientY; dx = 0; stage.classList.add("held"); });
+    var x0 = 0, dx = 0, down = false, blind = false;
+    stage.addEventListener("pointerdown", function (e) { if ((busy && !tall.matches) || e.button) return; down = true; blind = busy; x0 = e.clientX; dx = 0; stage.classList.add("held"); });
     addEventListener("pointermove", function (e) {
       if (!down) return;
       dx = e.clientX - x0;
-      if (tall.matches) return;
+      if (blind) return;
       var o = slides[i];
       o.fig.style.transform = "translateX(-50%) translateX(" + dx + "px) rotate(" + dx * .012 + "deg)"; o.word.style.transform = "translateX(" + dx * .6 + "px)";
     });
     function drop(e) {
       if (!down) return;
       down = false; stage.classList.remove("held");
-      if (tall.matches) { if (Math.abs(dx) > 40 && e.type !== "pointercancel") film.go(clamp(i + (dx < 0 ? 1 : -1), 0, H - 1)); return; }
-      var o = slides[i];
-      if (Math.abs(dx) > 60 && e.type !== "pointercancel") { go(i + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1, dx); return; }
+      var o = slides[i], far = Math.abs(dx) > (tall.matches ? 28 : 60) && e.type !== "pointercancel";
+      if (blind) { if (far) go(i + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); return; }
+      if (far) { go(i + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1, dx); return; }
       if (Math.abs(dx) > 1 && !calm) {
         o.fig.animate([{ transform: o.fig.style.transform }, { transform: "translateX(-50%)" }], { duration: 500, easing: LAND });
         o.word.animate([{ transform: o.word.style.transform }, { transform: "none" }], { duration: 500, easing: LAND });
@@ -154,44 +120,14 @@
     }
     hold.addEventListener("click", function () { held = !held; showHold(); wait(); });
     [$(".say", hero), placket].forEach(function (e) {
-      e.addEventListener("mouseenter", function () { resting = true; }); e.addEventListener("mouseleave", function () { resting = false; });
+      e.addEventListener("pointerenter", function (v) { resting = v.pointerType === "mouse"; }); e.addEventListener("pointerleave", function () { resting = false; });
     });
     new IntersectionObserver(function (e) { inView = e[0].isIntersecting; }, { threshold: .35 }).observe(hero);
     $("[data-order-now]", hero).addEventListener("click", function () { choose(i); });
 
-    // phone: the slides stand side by side like a film and the scroll pulls them along
-    function setFilm() {
-      var on = tall.matches;
-      if (on) film.size(); else reel.style.height = "";
-      if (on === filming) return;
-      filming = on; busy = false; next = null; clearTimeout(timer);
-      $$("*", stage).concat(bars).forEach(function (e) { e.getAnimations().forEach(function (q) { q.cancel(); }); });
-      slides.forEach(function (o, n) { o.el.style.transform = o.word.style.transform = o.fig.style.transform = ""; o.el.style.background = on ? S[n].bg : ""; o.el.hidden = n !== i; });
-      hero.style.background = ""; paint(hero, S[i]); reel.style.background = on ? S[i].bg : "";
-      if (!on) wait();
-    }
-    frames.push(function (y) {
-      if (!filming || y > reel.offsetTop + reel.offsetHeight) return;
-      var p = film.at(y), n = Math.round(p);
-      if (n !== i) { i = n; label(); paint(hero, S[i]); reel.style.background = S[i].bg; }
-      if (p === spot && !slides[i].el.hidden) return;
-      spot = p;
-      slides.forEach(function (o, k) {
-        var d = k - p, off = Math.abs(d) >= 1;
-        if (Math.abs(d) < 3) load(k);
-        if (o.el.hidden !== off) o.el.hidden = off;
-        if (off) return;
-        o.el.style.transform = "translate3d(" + (d * 100).toFixed(3) + "%,0,0)";
-        o.word.style.transform = "translate3d(" + (d * -34).toFixed(3) + "vw,0,0)";
-        o.fig.style.transform = "translateX(-50%) translate3d(" + (d * 12).toFixed(3) + "vw,0,0)" + (calm ? "" : " rotate(" + (d * 5).toFixed(3) + "deg)");
-      });
-    });
-    heroInk = function (x) { return S[filming ? clamp(Math.floor(spot + x / vw), 0, H - 1) : heroNow].ink; };
-    addEventListener("resize", setFilm);
-
-    paint(hero, S[0]); load(0); label(); showHold(); setFilm();
+    paint(hero, S[0]); load(0); label(); showHold();
     var first = slides[0];
-    function ready() { load(1); load(-1); wait(); }
+    function ready() { load(1); load(-1); if (tall.matches) load(2); wait(); }
     if (!calm) {
       var late = 80;
       first.word.animate([{ transform: "translateX(108vw)" }, { transform: "none" }], { duration: 1300, delay: late, easing: LAND, fill: "backwards" });
@@ -202,7 +138,7 @@
   /* ---------- wall of shirts ---------- */
   var wall = $(".wall");
   if (wall) (function () {
-    var run = $(".run", wall), far = 0, last = 0, lag = 0, spots = [], way = rail(wall, $(".pin", wall), S.length - H + 1);
+    var run = $(".run", wall), far = 0, last = 0, lag = 0;
     S.slice(H).forEach(function (s, n) {
       n += H;
       var el = make('<article class="roll"><div class="tagline"><h3 class="big">' + s.name + (s.price ? "<small>" + s.price + "</small>" : "") + '</h3></div><div class="fig"><img src="images/shirts/' + s.id + '-s.webp" width="956" height="900" loading="lazy" decoding="async" alt="' + alt(s) + '"></div><button type="button" class="btn pick" aria-label="Choose ' + s.name + '">Choose</button></article>');
@@ -210,33 +146,30 @@
       $(".pick", el).addEventListener("click", function () { choose(n); $("#order").scrollIntoView({ behavior: calm ? "auto" : "smooth" }); });
       // keyboard users: bring the focused shirt into view
       $(".pick", el).addEventListener("focus", function () {
+        if (tall.matches || !this.matches(":focus-visible")) return;
         run.parentNode.scrollLeft = 0;
-        if (!this.matches(":focus-visible")) return;
-        if (tall.matches) { way.go(n - H + 1, true); return; }
         scrollTo({ top: wall.offsetTop + clamp(el.offsetLeft - vw * .3, 0, far), behavior: "auto" });
       });
       run.appendChild(el);
     });
-    function size() {
-      far = run.scrollWidth - vw;
-      if (tall.matches) { way.size(); spots = middle($$(".roll", run), far); } else wall.style.height = far + vh + "px";
-    }
-    size(); addEventListener("resize", size); warm(wall);
+    function size() { if (tall.matches) { wall.style.height = ""; far = 0; return; } far = run.scrollWidth - vw; wall.style.height = far + vh + "px"; }
+    size(); addEventListener("resize", function () { size(); run.style.removeProperty("--lag"); }); warm(wall);
     frames.push(function (y) {
-      var x = tall.matches ? between(spots, way.at(y)) : clamp(y - wall.offsetTop, 0, far);
-      run.style.transform = "translate3d(" + -x + "px,0,0)";
+      var x;
+      if (tall.matches) x = run.scrollLeft;
+      else { x = clamp(y - wall.offsetTop, 0, far); run.style.transform = "translate3d(" + -x + "px,0,0)"; }
       var v = clamp((x - last) * 1.1, -46, 46); last = x;
       lag += (v - lag) * .14;
-      if (!calm) run.style.setProperty("--lag", (Math.abs(lag) < .05 ? 0 : lag).toFixed(2) + "px");
+      if (!calm && !tall.matches) run.style.setProperty("--lag", (Math.abs(lag) < .05 ? 0 : lag).toFixed(2) + "px");
     });
   })();
 
   /* ---------- close-up ---------- */
   var closer = $(".closer");
   if (closer) (function () {
-    var img = $(".cloth", closer), dark = $(".dark", closer), copy = $(".copy", closer), pin = $(".pin", closer), W = 2040, H = 1300, X = 1470, Y = 598;
+    var img = $(".cloth", closer), dark = $(".dark", closer), copy = $(".copy", closer), W = 2040, H = 1300, X = 1470, Y = 598;
     function size() {
-      var small = tall.matches, vh = pin.offsetHeight, k = Math.max(vw / W, vh / H) * (small ? 1 : 1.02), w = W * k, h = H * k;
+      var small = tall.matches, k = Math.max(vw / W, vh / H) * (small ? 1 : 1.02), w = W * k, h = H * k;
       if (small) { k = Math.max(vh / H, vw / 900); w = W * k; h = H * k; }
       var px = small ? vw * .5 : vw * .73, py = small ? vh * .56 : vh * .45;
       img.style.width = w + "px"; img.style.height = h + "px";
@@ -246,7 +179,7 @@
     size(); addEventListener("resize", size);
     if (calm) return;
     frames.push(function (y) {
-      var p = clamp((y - closer.offsetTop) / (closer.offsetHeight - pin.offsetHeight), 0, 1), q = clamp((p - .12) / .78, 0, 1);
+      var p = clamp((y - closer.offsetTop) / (closer.offsetHeight - vh), 0, 1), q = clamp((p - .12) / .78, 0, 1);
       img.style.transform = "scale(" + Math.pow(42, q * q * (1.6 - .6 * q)).toFixed(4) + ")";
       dark.style.opacity = clamp((q - .8) / .18, 0, 1); closer.dataset.ink = q > .86 ? "#f7f3ea" : "#16130f";
       copy.style.transform = "translate3d(" + -q * 60 + "vw,0,0)"; copy.style.opacity = clamp(1 - q * 2.4, 0, 1);
@@ -266,19 +199,10 @@
       b.addEventListener("focus", function () { if (b.matches(":focus-visible")) over = n; }); b.addEventListener("blur", function () { over = -1; });
       box.appendChild(el); w.push(n ? 0 : 1);
     });
-    var panes = $$(".pane", box), spots = [], way = rail(wear, $(".pin", wear), panes.length);
-    panes.forEach(function (el, n) {
-      $(".btn", el).addEventListener("focus", function () { box.scrollLeft = box.parentNode.scrollLeft = 0; if (tall.matches && this.matches(":focus-visible")) way.go(n, true); });
-    });
-    function size() {
-      if (!tall.matches) { wear.style.height = box.style.transform = ""; return; }
-      way.size(); panes.forEach(function (el) { el.style.flexGrow = ""; }); spots = middle(panes, box.scrollWidth - vw);
-    }
-    size(); addEventListener("resize", size); warm(wear);
+    var panes = $$(".pane", box); warm(wear);
     addEventListener("scroll", function () { if (!wear.contains(document.activeElement)) over = -1; }, { passive: true });
     frames.push(function (y) {
-      if (y + vh < wear.offsetTop || y > wear.offsetTop + wear.offsetHeight) return;
-      if (tall.matches) { box.style.transform = "translate3d(" + -between(spots, way.at(y)) + "px,0,0)"; return; }
+      if (tall.matches || y + vh < wear.offsetTop || y > wear.offsetTop + wear.offsetHeight) return;
       var pos = clamp((y - wear.offsetTop) / Math.max(1, wear.offsetHeight - vh), 0, 1) * (panes.length - 1);
       panes.forEach(function (el, n) {
         var want = over < 0 ? clamp(1 - Math.abs(pos - n), 0, 1) : +(over === n);
@@ -289,26 +213,18 @@
   })();
 
   /* ---------- two sliding rows of photos ---------- */
-  var crew = $(".crew"), crewPin = crew && $(".pin", crew);
-  if (crew) warm(crew);
+  if ($(".crew")) warm($(".crew"));
   $$(".belt").forEach(function (belt, r) {
-    var way = +belt.dataset.way, t = 0, ly = scrollY, on = false, far = 0;
+    var way = +belt.dataset.way, t = 0, ly = scrollY, on = false, far = 0, at = 0;
     B.rows[r].forEach(function (n) { belt.appendChild(make('<div class="shot"><img src="images/looks/' + n + '.webp" width="1200" height="1800" loading="lazy" decoding="async" alt="Young man in a BIZZON shirt"></div>')); });
-    function size() {
-      far = Math.max(0, belt.offsetWidth - vw);
-      if (!r) crew.style.height = tall.matches ? crewPin.offsetHeight + Math.round(far * 1.15) + "px" : "";
-    }
+    function size() { far = Math.max(0, belt.offsetWidth - vw); }
     size(); addEventListener("resize", size);
     new IntersectionObserver(function (e) { on = e[0].isIntersecting; }).observe(belt);
     // slides to the end and gently back, so nobody is shown twice
     frames.push(function (y) {
-      var v = y - ly; ly = y;
+      var v = y - ly, now = performance.now(), beat = Math.min(now - at, 50) / 16.7; ly = y; at = now;
       if (!on || !far) return;
-      if (tall.matches) {   // both rows go right to left with the scroll, the second one starts a little later
-        var q = clamp((y - crew.offsetTop) / (crew.offsetHeight - crewPin.offsetHeight), 0, 1), from = r ? vw * .3 : 0;
-        belt.style.transform = "translate3d(" + (from - (far + from) * q) + "px,0,0)"; return;
-      }
-      t += (held ? 0 : .6) + (calm ? 0 : Math.abs(v) * .3);
+      t += (held ? 0 : tall.matches ? 2.2 : .6) * beat + (calm ? 0 : Math.abs(v) * .3);
       var p = (1 - Math.cos(Math.PI * t / far)) / 2;
       belt.style.transform = "translate3d(" + -far * (way < 0 ? p : 1 - p) + "px,0,0)";
     });
@@ -388,17 +304,11 @@
     var over = hero && hero.getBoundingClientRect().bottom > 34;
     var under = over ? [] : inks.map(function (e) { return { e: e, r: e.getBoundingClientRect() }; }).filter(function (o) { return o.r.top <= 34 && o.r.bottom > 34; });
     tops.forEach(function (t) {
-      var b = t.getBoundingClientRect(), x = b.left + b.width / 2, c = over ? heroInk(x) : "";
+      var b = t.getBoundingClientRect(), x = b.left + b.width / 2, c = over ? S[heroNow].ink : "";
       under.forEach(function (o) { if (o.r.left <= x && o.r.right > x) c = o.e.dataset.ink; });
       if (c && t.dataset.c !== c) { t.dataset.c = c; t.style.color = c; }
     });
   }
-  // phone turned or browser bar changed: the held screens report their new size, then everything is measured again
-  if (window.ResizeObserver) {
-    var sizes = new ResizeObserver(function () { dispatchEvent(new Event("resize")); });
-    [hero, $(".wall .pin")].forEach(function (e) { if (e) sizes.observe(e); });
-  }
-
   inks = $$("[data-ink]");
   if (B.instagram) { var ig = $('[data-link="instagram"]'); ig.hidden = false; $("a", ig).href = "https://instagram.com/" + encodeURIComponent(B.instagram.replace("@", "")); }
   if (B.email) { var em = $('[data-link="email"]'); em.hidden = false; $("a", em).href = "mailto:" + B.email; }
@@ -409,7 +319,7 @@
   frames.push(function (y) {
     var d = y - by; by = y;
     away = d > 0 ? Math.min(away + d, 60) : d < 0 ? Math.max(away + d * 3, 0) : away;
-    if (y < vh * .5 || (tall.matches && reel && y < reel.offsetHeight - vh * .6)) away = 0;
+    if (y < vh * .5) away = 0;
     barEl.classList.toggle("off", away >= 60 && !barEl.contains(document.activeElement));
   });
 

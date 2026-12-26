@@ -66,7 +66,6 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .turn{position:absolute;z-index:4;right:calc(max(14px,2.2vw) + 78px);bottom:clamp(24px,5.5vh,56px);display:flex;gap:10px}
 .turn button{width:54px;height:54px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;transition:background-color .3s,color .3s}
 .turn button:hover{background:var(--ink);color:var(--bg)}
-.nth{display:none}
 .turn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 
 /* wall of shirts */
@@ -187,7 +186,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
   .slide .word{top:70px;height:calc(100% - 70px - 214px);flex-direction:column;font-size:min(77vw,44vh);gap:.05em;align-items:center}
   .slide .word span{display:block;line-height:.72}
   .slide .fig{bottom:206px;height:min(calc(100% - 306px),128vw)}
-  .say{left:0;right:0;bottom:0;width:auto;height:208px;background:var(--bg);padding:20px 18px 0;transition:background-color .5s .25s}
+  .say{left:0;right:0;bottom:0;width:auto;height:208px;background:var(--bg);padding:20px 18px 0;transition:background-color .25s .08s}
   .say::before{content:"";position:absolute;left:0;right:0;top:6px;border-top:2px dashed currentColor;opacity:.6}
   .say h1{font-size:3.5rem;margin-bottom:46px}
   .now{left:18px;right:auto;bottom:104px;width:auto;text-align:left;display:flex;gap:12px;align-items:baseline}
@@ -200,24 +199,17 @@ button{cursor:pointer;background:none;border:0;padding:0}
   .knob{width:17px;height:17px}
   .placket [aria-current=true] .knob{transform:scale(1.25) rotate(90deg)}
 
-  /* these sections hold still while the scroll slides their photos right to left */
-  .hero{position:sticky;top:0}
-  .reel{transition:background-color .5s}
-  .slide{overflow:hidden;will-change:transform}
-  .say{transition-delay:0s}
-  .turn [data-hold]{display:none}
-  .turn{align-items:center}
-  .nth{display:block;order:-1;font-weight:700;font-size:1.0625rem;margin-right:4px;font-variant-numeric:tabular-nums}
-  .wall .pin,.closer .pin,.wear .pin,.crew .pin{position:sticky;top:0;height:100vh;height:100lvh;overflow:hidden}
-
-  .roll,.roll.first{width:min(84vw,520px)}
-  .roll{--t:min(27vw,13vh,8rem)}
-  .roll.first{padding:0 18px;width:min(82vw,520px)}
-  .roll.first h2{font-size:min(25vw,20vh,9rem)}
-  .roll .tagline{inset:76px 20px auto}
-  .roll h3{font-size:var(--t)}
-  .roll .fig{height:min(130vw,calc(100% - 92px - 1.8*var(--t)))}
-  .roll .pick{left:20px;bottom:22px;bottom:calc(22px + 100lvh - 100svh)}
+  .wall{height:auto!important}
+  .wall .pin{position:static;height:auto;overflow:visible}
+  .wall .run{width:auto;height:min(82vh,150vw);height:min(82svh,150vw);overflow-x:auto;scroll-snap-type:x mandatory;transform:none!important;scrollbar-width:none;overscroll-behavior-x:contain}
+  .wall .run::-webkit-scrollbar{display:none}
+  .roll,.roll.first{width:min(80vw,520px);scroll-snap-align:center}
+  .roll.first{padding:0 18px}
+  .roll.first h2{font-size:min(23vw,9rem)}
+  .roll .tagline{inset:24px 20px auto}
+  .roll h3{font-size:3.2rem}
+  .roll .fig{height:min(74%,98vw)}
+  .roll .pick{left:20px;bottom:20px}
 
   .closer{height:230vh}
   .closer .copy{width:auto;right:var(--gut);bottom:auto;top:clamp(56px,9vh,84px)}
@@ -225,14 +217,14 @@ button{cursor:pointer;background:none;border:0;padding:0}
   .closer p{margin-top:12px;font-size:1.125rem;max-width:26ch}
   .closer .copy::before{content:"";position:absolute;z-index:-1;inset:-90px -40px -70px;background:linear-gradient(#e2e1dbf2 62%,transparent)}
   .wear{height:auto}
-  .wear h2{white-space:normal;font-size:min(20vw,10.5vh,8rem);padding:70px 18px 20px}
-  .panes{gap:10px;padding:0 18px;width:max-content;will-change:transform}
-  .pane{flex:none!important;width:min(80vw,480px)}
-  .pane .cap{left:20px;bottom:22px;bottom:calc(22px + 100lvh - 100svh)}
-  .crew{padding:0;overflow:visible}
-  .crew .pin{display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
-  .crew h2{font-size:min(23vw,12vh,9rem);padding:0 18px;margin-bottom:22px}
-  .shot{width:auto;height:min(68vw,31vh)}
+  .wear .pin{position:static;height:auto;overflow:visible}
+  .wear h2{white-space:normal;font-size:min(20vw,8rem);padding:64px 18px 26px}
+  .panes{overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:10px;padding:0 18px;scroll-padding:18px;overscroll-behavior-x:contain}
+  .panes::-webkit-scrollbar{display:none}
+  .pane{flex:none!important;width:min(78vw,480px);aspect-ratio:2/3;scroll-snap-align:start}
+  .pane .cap{left:20px;bottom:20px}
+  .crew h2{font-size:min(23vw,9rem);padding:0 18px}
+  .shot{width:min(52vw,300px)}
 
   .order{display:block}
   .show{min-height:0;height:min(112vw,66vh)}
@@ -248,20 +240,6 @@ button{cursor:pointer;background:none;border:0;padding:0}
   .step .n{font-size:min(44vw,14rem)}
   .step.last .fig{right:50%;transform:translateX(50%);height:min(66%,118vw);bottom:auto;top:64px}
   .step.last .copy{left:0;right:0;bottom:0;background:var(--bg);padding:22px 18px 34px}
-}
-/* small phone held sideways */
-@media (max-width:820px) and (max-height:520px) and (orientation:landscape){
-  .hero{min-height:0}
-  .say{height:76px;padding:12px 18px 0}
-  .say h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
-  .now{left:200px;bottom:24px}
-  .turn{bottom:12px}
-  .placket{display:none}
-  .slide .word{height:calc(100% - 70px - 84px);font-size:min(77vw,38vh)}
-  .slide .fig{bottom:74px;height:calc(100% - 88px)}
-  .roll .tagline{inset:70px 20px auto}
-  .roll .fig{left:62%;height:92%}
-  .shot{height:34vh}
 }
 /* short laptop screens: the whole order form fits without scrolling */
 @media (min-width:821px) and (min-aspect-ratio:1/1) and (max-height:920px){
